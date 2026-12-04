@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#17365d"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="manifest" href="manifest.webmanifest">
+<title>Scan Maîtrise</title>
+<style>
+:root{--navy:#17365d;--blue:#dce6f1;--bg:#f4f6f8;--line:#d7dde5;--green:#e2f0d9;--red:#fce4d6}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:#182230;font:16px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+header{background:var(--navy);color:white;padding:16px max(16px,env(safe-area-inset-left));position:sticky;top:0;z-index:3}
+header h1{font-size:20px;margin:0}header p{font-size:12px;margin:4px 0 0;opacity:.85}
+main{max-width:900px;margin:auto;padding:14px;padding-bottom:50px}.tabs{display:flex;gap:6px;overflow:auto;margin:0 0 12px}
+.tabs button{white-space:nowrap;padding:10px 12px;border:1px solid var(--line);background:white;border-radius:10px}
+.tabs button.active{background:var(--navy);color:white}
+.panel{display:none;background:white;border:1px solid var(--line);border-radius:14px;padding:15px;margin-bottom:12px}.panel.active{display:block}
+h2{font-size:18px;margin:0 0 12px}h3{font-size:15px;margin:16px 0 8px}
+label{display:block;font-size:13px;font-weight:650;margin:10px 0 5px}
+input,select,button,textarea{font:inherit}input[type=text],input[type=number],select,textarea{width:100%;padding:11px;border:1px solid #bfc8d3;border-radius:9px;background:white}
+button{border:0;border-radius:10px;padding:11px 14px;background:var(--navy);color:white;font-weight:650;cursor:pointer}
+button.secondary{background:#e9eef4;color:#17365d;border:1px solid #cbd5e1}button.danger{background:#9b2c2c}
+button:disabled{opacity:.45}
+.row{display:flex;gap:8px;align-items:center}.row>*{flex:1}.muted{color:#667085;font-size:12px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:10px}
+.card{background:#f7f9fb;border:1px solid var(--line);padding:11px;border-radius:10px}
+table{border-collapse:collapse;width:100%;font-size:14px}th,td{border-bottom:1px solid var(--line);padding:8px;text-align:left}th{background:#edf2f7}
+.pill{display:inline-block;padding:4px 8px;border-radius:20px;background:#edf2f7;font-size:12px}.ok{background:var(--green)}.warn{background:#fff2cc}.bad{background:var(--red)}
+.preview{max-width:100%;max-height:55vh;display:block;margin:10px auto;border:1px solid var(--line);touch-action:pan-y}
+.toolbar{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.toolbar button{flex:1}
+.comp-row{display:grid;grid-template-columns:1fr 80px 70px;gap:6px;align-items:center;margin:7px 0}
+.result-row{display:grid;grid-template-columns:1fr repeat(4,48px);gap:5px;align-items:center;padding:7px 0;border-bottom:1px solid var(--line)}
+.result-row input{padding:7px;text-align:center;text-transform:uppercase}
+footer{font-size:11px;color:#667085;text-align:center;padding:20px}
+@media(min-width:700px){main{padding:22px}.panel{padding:20px}}
+</style></head>
+<body>
+<header><h1>Scan Maîtrise</h1><p>Prototype local · caméra, détection assistée, vérification et export</p></header>
+<main>
+<div class="tabs">
+<button class="active" data-tab="setup">1. Préparer</button><button data-tab="scan">2. Scanner</button><button data-tab="results">3. Résultats</button><button data-tab="config">4. Modèles</button>
+</div>
+
+<section id="setup" class="panel active">
+<h2>Préparer une session</h2>
+<div class="grid">
+<div><label>Classe</label><select id="className"><option>2AC-12</option><option>3AC-12</option><option>3AC-13</option><option>3AC-14</option></select></div>
+<div><label>Contrôle</label><input id="controlName" type="text" value="Contrôle 1"></div>
+</div>
+<label>Liste des élèves (CSV)</label>
+<input id="rosterFile" type="file" accept=".csv,text/csv">
+<p class="muted">CSV avec au minimum les colonnes Nom et Prénom (ou Nom;Prénom). Exporter la liste Excel en CSV UTF-8 avant importation. Les élèves sont conservés sur cet appareil.</p>
+<div class="row"><button id="loadDemo" class="secondary">Charger 3 élèves de démonstration</button><button id="clearRoster" class="secondary">Effacer la liste</button></div>
+<div id="rosterSummary" class="card" style="margin-top:12px">Aucune liste chargée.</div>
+<label>Modèle à utiliser</label><select id="modelSelect"></select>
+<p class="muted">Le modèle peut être modifié ou créé dans l'onglet « Modèles ». Les contrôles futurs ne sont pas prédéfinis.</p>
+<button id="startSession" style="width:100%;margin-top:12px">Démarrer / reprendre la session</button>
+</section>
+
+<section id="scan" class="panel">
+<h2>Photographier une copie</h2>
+<div class="card" id="studentCard">Prépare d'abord une classe et une liste d'élèves.</div>
+<label>Prendre une photo avec l'iPhone</label>
+<input id="cameraInput" type="file" accept="image/*" capture="environment">
+<p class="muted">Conseil : cadrer la feuille entière, garder le téléphone parallèle à la feuille et éviter les ombres. La photo est traitée localement.</p>
+<img id="photoPreview" class="preview" hidden>
+<div id="detectStatus" class="card" hidden></div>
+<div id="detectedFields"></div>
+<div class="toolbar">
+<button id="detectBtn" disabled>Analyser les croix</button>
+<button id="saveNext" disabled>Valider et élève suivant</button>
+<button id="markAbsent" class="secondary">Marquer absent (NA)</button>
+</div>
+<p class="muted">La détection automatique du prototype recherche une encre rouge/rose dans les zones calibrées. Toute détection doit être vérifiée avant validation.</p>
+</section>
+
+<section id="results" class="panel">
+<h2>Résultats de la session</h2>
+<div class="row"><div class="card"><div class="muted">Élèves</div><strong id="countStudents">0</strong></div><div class="card"><div class="muted">Copies validées</div><strong id="countDone">0</strong></div><div class="card"><div class="muted">À traiter</div><strong id="countTodo">0</strong></div></div>
+<div style="overflow:auto;margin-top:12px"><table id="resultsTable"></table></div>
+<div class="toolbar"><button id="exportCsv">Exporter CSV pour Excel</button><button id="exportJson" class="secondary">Sauvegarde JSON</button></div>
+<p class="muted">Le CSV est compatible avec Excel. L'export .xlsx natif sera ajouté dans une version ultérieure.</p>
+</section>
+
+<section id="config" class="panel">
+<h2>Créer ou modifier un modèle</h2>
+<label>Nom du modèle</label><input id="modelName" type="text" value="2AC - Contrôle 1">
+<label>Compétences du modèle</label><div id="competencies"></div>
+<div class="toolbar"><button id="addComp" class="secondary">+ Ajouter une compétence</button><button id="saveModel">Enregistrer le modèle</button></div>
+<h3>Calibration des zones de cases</h3>
+<p class="muted">Étape expérimentale : charge une photo du modèle ou d'une copie, puis sélectionne la zone de chaque case à analyser. Les zones sont mémorisées en coordonnées relatives à l'image. Pour le moment, il faut refaire une photo cadrée de manière similaire pour obtenir une détection utile.</p>
+<label>Image de référence pour calibrer</label><input id="calibFile" type="file" accept="image/*">
+<canvas id="calibCanvas" class="preview"></canvas>
+<div id="calibControls"></div>
+<div class="toolbar"><button id="clearCalibration" class="secondary">Effacer les zones</button><button id="saveCalibration">Enregistrer la calibration</button></div>
+</section>
+<footer>Prototype v0.1 · Les données restent dans le stockage local du navigateur. Ne pas utiliser pour les résultats officiels sans contrôle humain.</footer>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const KEY='scanMaitrise_v01';
+const defaultModels=[
+ {id:'2ac-c1',name:'2AC - Contrôle 1',level:'2AC',competencies:[
+  {name:'O.N.8',levels:['A','D'],zones:[]},{name:'2.A.4',levels:['A','B','C','D'],zones:[]},{name:'2.A.5',levels:['A','B','C','D'],zones:[]},{name:'2.A.6',levels:['A','B','C','D'],zones:[]}]},
+ {id:'3ac-c1',name:'3AC - Contrôle 1',level:'3AC',competencies:[
+  {name:'O.N.8',levels:['A','D'],zones:[]},{name:'3.N.5',levels:['A','B','C','D'],zones:[]},{name:'3.N.6',levels:['A','B','C','D'],zones:[]}]}
+];
+let state=JSON.parse(localStorage.getItem(KEY)||'null')||{models:defaultModels,roster:[],results:{},active:null};
+let currentImage=null,calibImage=null,calibComp=0,calibLevel=0,dragStart=null,dragRect=null;
+function persist(){localStorage.setItem(KEY,JSON.stringify(state));}
+function key(){return `${$('className').value}__${$('controlName').value}`;}
+function activeModel(){return state.models.find(m=>m.id===$('modelSelect').value)||state.models[0];}
+function sessionResults(){return state.results[key()]||{};}
+function setSessionResults(v){state.results[key()]=v;persist();}
+function switchTab(id){document.querySelectorAll('.panel').forEach(p=>p.classList.toggle('active',p.id===id));document.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('active',b.dataset.tab===id));if(id==='results')renderResults();if(id==='scan')renderStudent();}
+document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>switchTab(b.dataset.tab));
+function refreshModels(){let s=$('modelSelect');s.innerHTML='';state.models.forEach(m=>{let o=document.createElement('option');o.value=m.id;o.textContent=m.name;s.append(o)});renderModelEditor();}
+function renderRoster(){ $('rosterSummary').textContent=state.roster.length?`${state.roster.length} élèves chargés. Premier : ${state.roster[0].nom} ${state.roster[0].prenom}`:'Aucune liste chargée.';}
+function parseCSV(text){let lines=text.replace(/^\uFEFF/,'').split(/\r?\n/).filter(x=>x.trim());let delim=(lines[0].includes(';')?';':',');let parse=l=>l.split(delim).map(x=>x.trim().replace(/^"|"$/g,''));let rows=lines.map(parse);let first=rows[0].map(x=>x.toLowerCase());let ni=first.findIndex(x=>x==='nom'||x==='name'),pi=first.findIndex(x=>x==='prénom'||x==='prenom'||x==='firstname');let start=(ni>=0||pi>=0)?1:0;if(ni<0)ni=0;if(pi<0)pi=1;return rows.slice(start).map((r,i)=>({id:'E'+String(i+1).padStart(3,'0'),nom:r[ni]||'',prenom:r[pi]||''})).filter(x=>x.nom||x.prenom);}
+$('rosterFile').onchange=async e=>{let f=e.target.files[0];if(!f)return;state.roster=parseCSV(await f.text());persist();renderRoster();};
+$('loadDemo').onclick=()=>{state.roster=[{id:'E001',nom:'Exemple',prenom:'Élève 1'},{id:'E002',nom:'Exemple',prenom:'Élève 2'},{id:'E003',nom:'Exemple',prenom:'Élève 3'}];persist();renderRoster();};
+$('clearRoster').onclick=()=>{if(confirm('Effacer la liste des élèves ?')){state.roster=[];persist();renderRoster();}};
+$('startSession').onclick=()=>{if(!state.roster.length){alert('Importe d’abord la liste des élèves ou charge les exemples.');return;}let res=sessionResults();let idx=state.roster.findIndex(s=>!res[s.id]);state.active={key:key(),index:idx<0?0:idx};persist();switchTab('scan');renderStudent();};
+function renderStudent(){if(!state.active||state.active.key!==key()){ $('studentCard').textContent='Démarre ou reprends une session depuis Préparer.';return;}let s=state.roster[state.active.index];if(!s){$('studentCard').textContent='Aucun élève sélectionné.';return;}let done=Object.keys(sessionResults()).length;$('studentCard').innerHTML=`<strong>${s.id} · ${esc(s.nom)} ${esc(s.prenom)}</strong><div class="muted">Élève ${state.active.index+1} / ${state.roster.length} · ${done} résultat(s) enregistré(s)</div>`;}
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+$('cameraInput').onchange=async e=>{let f=e.target.files[0];if(!f)return;currentImage=await createImageBitmap(f);let url=URL.createObjectURL(f);$('photoPreview').src=url;$('photoPreview').hidden=false;$('detectBtn').disabled=false;$('saveNext').disabled=true;$('detectStatus').hidden=true;$('detectedFields').innerHTML='';};
+function buildFields(values={}){let m=activeModel();$('detectedFields').innerHTML='';m.competencies.forEach((c,i)=>{let div=document.createElement('div');div.className='card';div.style.marginTop='8px';let html=`<strong>${esc(c.name)}</strong><div class="grid" style="margin-top:8px">`;html+=`<div><label>Niveau reconnu</label><select data-comp="${i}"><option value="">À vérifier</option>${c.levels.map(l=>`<option ${values[i]===l?'selected':''}>${l}</option>`).join('')}<option value="NA">NA</option></select></div><div><label>Confiance</label><span class="pill" id="conf${i}">À contrôler</span></div></div>`;div.innerHTML=html;$('detectedFields').append(div);});}
+function redRatio(img,rect){if(!rect)return null;let c=document.createElement('canvas'),w=img.naturalWidth||img.width,h=img.naturalHeight||img.height;c.width=w;c.height=h;let ctx=c.getContext('2d',{willReadFrequently:true});ctx.drawImage(img,0,0,w,h);let x=Math.max(0,Math.floor(rect.x*w)),y=Math.max(0,Math.floor(rect.y*h)),rw=Math.max(1,Math.floor(rect.w*w)),rh=Math.max(1,Math.floor(rect.h*h));let d=ctx.getImageData(x,y,Math.min(rw,w-x),Math.min(rh,h-y)).data,n=0,red=0;for(let p=0;p<d.length;p+=4){let R=d[p],G=d[p+1],B=d[p+2];n++;if(R>100&&R>G*1.25&&R>B*1.15&&G<180)red++;}return n?red/n:0;}
+$('detectBtn').onclick=()=>{let m=activeModel();let vals={},notes=[];m.competencies.forEach((c,i)=>{let hits=[];c.levels.forEach((l,j)=>{let r=c.zones[j];let ratio=redRatio(currentImage,r);if(ratio!==null&&ratio>0.018)hits.push({l,ratio});});if(hits.length===1){vals[i]=hits[0].l;notes.push(`${c.name} : ${hits[0].l} (${(hits[0].ratio*100).toFixed(1)} % pixels rouges)`);}else{vals[i]='';notes.push(`${c.name} : ${hits.length===0?'aucune croix détectée':'plusieurs croix détectées'} — vérification nécessaire`);}});buildFields(vals);$('detectStatus').hidden=false;$('detectStatus').innerHTML='<strong>Analyse terminée</strong><br>'+notes.map(esc).join('<br>')+'<p class="muted">La détection automatique fonctionne uniquement si les zones ont été calibrées et si le cadrage est comparable. Confirme chaque niveau.</p>';$('saveNext').disabled=false;};
+$('saveNext').onclick=()=>{if(!state.active||!state.roster[state.active.index])return;let selects=[...$('detectedFields').querySelectorAll('select')];let values=selects.map(s=>s.value);if(values.some(v=>!v)){alert('Complète ou corrige tous les niveaux avant validation.');return;}let student=state.roster[state.active.index],res=sessionResults();res[student.id]={student,values,model:activeModel().id,at:new Date().toISOString()};setSessionResults(res);advance();};
+function advance(){let res=sessionResults(),next=state.roster.findIndex(s=>!res[s.id]);state.active.index=next<0?state.roster.length-1:next;persist();$('cameraInput').value='';$('photoPreview').hidden=true;$('detectStatus').hidden=true;$('detectedFields').innerHTML='';$('detectBtn').disabled=true;$('saveNext').disabled=true;renderStudent();renderResults();}
+$('markAbsent').onclick=()=>{if(!state.active)return;let s=state.roster[state.active.index];if(!s)return;let res=sessionResults();res[s.id]={student:s,values:activeModel().competencies.map(()=> 'NA'),model:activeModel().id,at:new Date().toISOString()};setSessionResults(res);advance();};
+function renderResults(){let m=activeModel(),res=sessionResults();$('countStudents').textContent=state.roster.length;$('countDone').textContent=Object.keys(res).length;$('countTodo').textContent=Math.max(0,state.roster.length-Object.keys(res).length);let html='<tr><th>Élève</th>'+m.competencies.map(c=>`<th>${esc(c.name)}</th>`).join('')+'</tr>';state.roster.forEach(s=>{let r=res[s.id];html+='<tr><td>'+esc(s.nom+' '+s.prenom)+'</td>'+m.competencies.map((c,i)=>`<td>${r?esc(r.values[i]||'—'):'—'}</td>`).join('')+'</tr>';});$('resultsTable').innerHTML=html;}
+$('exportCsv').onclick=()=>{let m=activeModel(),res=sessionResults();let rows=[['ID','Nom','Prenom',...m.competencies.map(c=>c.name)]];state.roster.forEach(s=>{let r=res[s.id];rows.push([s.id,s.nom,s.prenom,...m.competencies.map((c,i)=>r?(r.values[i]||''): '')]);});let csv='\uFEFF'+rows.map(r=>r.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(';')).join('\r\n');download(csv,`${$('className').value}_${$('controlName').value}.csv`,'text/csv;charset=utf-8');};
+$('exportJson').onclick=()=>download(JSON.stringify(state,null,2),'scan-maitrise-sauvegarde.json','application/json');
+function download(content,name,type){let a=document.createElement('a'),u=URL.createObjectURL(new Blob([content],{type}));a.href=u;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(u),1000);}
+function renderModelEditor(){let m=activeModel();if(!m)return;$('modelName').value=m.name;$('competencies').innerHTML='';m.competencies.forEach((c,i)=>{let div=document.createElement('div');div.className='card';div.style.margin='8px 0';div.innerHTML=`<div class="comp-row"><input type="text" value="${esc(c.name)}" aria-label="Nom compétence"><input type="number" min="1" max="8" value="${c.levels.length}" aria-label="Nombre niveaux"><button class="danger" type="button">×</button></div><div class="muted">Niveaux, dans l'ordre des lignes (séparés par des virgules)</div><input type="text" value="${esc(c.levels.join(','))}" aria-label="Niveaux">`;let inputs=div.querySelectorAll('input');inputs[0].onchange=()=>c.name=inputs[0].value;inputs[1].onchange=()=>{let n=Math.max(1,Math.min(8,+inputs[1].value||1));c.levels=Array.from({length:n},(_,j)=>c.levels[j]||String.fromCharCode(65+j));renderModelEditor();};inputs[2].onchange=()=>{c.levels=inputs[2].value.split(',').map(x=>x.trim()).filter(Boolean);renderModelEditor();};div.querySelector('button').onclick=()=>{if(confirm('Supprimer cette compétence ?')){m.competencies.splice(i,1);renderModelEditor();}};$('competencies').append(div);});}
+$('modelSelect').onchange=renderModelEditor;
+$('addComp').onclick=()=>{let m=activeModel();m.competencies.push({name:'Nouvelle compétence',levels:['A','B','C','D'],zones:[]});renderModelEditor();};
+$('saveModel').onclick=()=>{let m=activeModel();m.name=$('modelName').value;persist();refreshModels();alert('Modèle enregistré.');};
+$('calibFile').onchange=async e=>{let f=e.target.files[0];if(!f)return;calibImage=await createImageBitmap(f);drawCalib();renderCalibControls();};
+function drawCalib(){let c=$('calibCanvas'),ctx=c.getContext('2d');if(!calibImage)return;let max=850,scale=Math.min(1,max/calibImage.width);c.width=calibImage.width*scale;c.height=calibImage.height*scale;ctx.drawImage(calibImage,0,0,c.width,c.height);let m=activeModel();m.competencies.forEach((comp,ci)=>comp.zones.forEach((z,zi)=>{if(!z)return;ctx.strokeStyle='#00a050';ctx.lineWidth=2;ctx.strokeRect(z.x*c.width,z.y*c.height,z.w*c.width,z.h*c.height);ctx.fillStyle='#00a050';ctx.fillText(`${comp.name} ${comp.levels[zi]}`,z.x*c.width,z.y*c.height-3);}));}
+function renderCalibControls(){let m=activeModel();$('calibControls').innerHTML='';m.competencies.forEach((c,i)=>{let d=document.createElement('div');d.className='card';d.innerHTML=`<strong>${esc(c.name)}</strong><div class="muted">Choisir une ligne, puis tracer au doigt/à la souris un rectangle autour de la case vide.</div><select data-ci="${i}">${c.levels.map((l,j)=>`<option value="${j}">${l}</option>`).join('')}</select>`;d.querySelector('select').onchange=e=>{calibComp=i;calibLevel=+e.target.value;};$('calibControls').append(d);});}
+const canvas=$('calibCanvas');
+canvas.onpointerdown=e=>{if(!calibImage)return;let r=canvas.getBoundingClientRect();dragStart={x:(e.clientX-r.left)/r.width,y:(e.clientY-r.top)/r.height};canvas.setPointerCapture(e.pointerId);};
+canvas.onpointerup=e=>{if(!dragStart)return;let r=canvas.getBoundingClientRect(),end={x:(e.clientX-r.left)/r.width,y:(e.clientY-r.top)/r.height};let rect={x:Math.min(dragStart.x,end.x),y:Math.min(dragStart.y,end.y),w:Math.abs(end.x-dragStart.x),h:Math.abs(end.y-dragStart.y)};if(rect.w>.005&&rect.h>.005){activeModel().competencies[calibComp].zones[calibLevel]=rect;persist();drawCalib();}dragStart=null;};
+$('clearCalibration').onclick=()=>{activeModel().competencies.forEach(c=>c.zones=[]);persist();drawCalib();};
+$('saveCalibration').onclick=()=>{persist();alert('Calibration enregistrée sur cet appareil.');};
+refreshModels();renderRoster();renderCalibControls();
+if('serviceWorker'in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('./sw.js').catch(()=>{});
+</script></body></html>

@@ -1,0 +1,38 @@
+SCAN MAÎTRISE — PROTOTYPE v0.1
+
+Contenu
+- index.html : application
+- manifest.webmanifest : paramètres PWA
+- sw.js : cache hors ligne après première visite
+
+Fonctions disponibles
+- Importation d'une liste d'élèves au format CSV (Excel > Enregistrer sous > CSV UTF-8)
+- Deux modèles de départ : 2AC contrôle 1 et 3AC contrôle 1
+- Ajout/modification/suppression de compétences et niveaux
+- Calibration manuelle des cases sur une image de référence
+- Capture photo depuis iPhone
+- Détection expérimentale de marques rouges dans les zones calibrées
+- Vérification manuelle obligatoire avant validation
+- Enregistrement local, élèves absents, progression
+- Export CSV compatible Excel et sauvegarde JSON
+
+IMPORTANT — LIMITES DU PROTOTYPE
+1. Ce n'est pas encore un produit prêt pour les résultats officiels.
+2. La détection actuelle est un prototype : elle recherche des pixels rouges/roses dans les rectangles calibrés. Elle ne corrige pas automatiquement la perspective et ne reconnaît pas de façon fiable une photo cadrée différemment.
+3. Pour la calibration, utiliser une image de référence avec les mêmes dimensions/cadrage que les photos de copies. Il faut calibrer chaque case de niveau.
+4. L'import XLSX natif et l'export XLSX natif ne sont pas inclus dans cette première version. Importer la liste au format CSV UTF-8. L'export CSV s'ouvre dans Excel.
+5. Les données sont stockées dans le navigateur de cet appareil. Exporter régulièrement la sauvegarde JSON pour éviter toute perte.
+6. La caméra et le service worker nécessitent une origine HTTPS (ou localhost). Pour iPhone, héberger sur GitHub Pages ou un autre hébergement HTTPS, ouvrir dans Safari puis « Ajouter à l'écran d'accueil ».
+7. Le mode hors connexion est disponible après le premier chargement complet en ligne.
+
+Démarrage rapide
+1. Déployer le dossier complet sur GitHub Pages (HTTPS).
+2. Ouvrir le lien avec Safari sur iPhone.
+3. Importer un CSV d'élèves.
+4. Choisir la classe et le contrôle.
+5. Dans « Modèles », charger une photo de référence et tracer les rectangles autour de chaque case à contrôler, une case par niveau.
+6. Photographier une copie, lancer « Analyser les croix », vérifier les résultats, puis valider.
+7. Exporter les résultats en CSV pour Excel.
+
+Conseil de test
+Commencer par 3 à 5 copies avec croix rouges, comparer systématiquement les résultats à l'original et ajuster le seuil/calibration avant de traiter une classe entière.
