@@ -1,30 +1,60 @@
-SCAN MAÎTRISE — PROTOTYPE V0.2
+SCAN MAÎTRISE — PROTOTYPE V0.3
 
-Amélioration principale
-- Calibration simplifiée : un seul rectangle par compétence, autour de la colonne de cases à cocher (toutes les lignes, sans le titre).
-- Division automatique de la zone en lignes selon les niveaux configurés.
-- Détection plus tolérante des encres rouges/roses (teinte, saturation, quantité et concentration), sur toute la ligne de niveau.
-- Résultats proposés et toujours soumis à vérification humaine.
+Changement majeur
+La calibration manuelle des cases a été supprimée du parcours normal.
+L'application cherche automatiquement les marques rouges/roses sur toute la photo,
+repère les bordures horizontales à proximité de chaque croix et calcule la ligne
+(A/B/C/D ou les niveaux configurés). Les croix sont associées aux compétences dans
+l'ordre vertical des tableaux.
 
 Utilisation
-1. Déployer tous les fichiers sur un hébergement HTTPS (GitHub Pages convient).
-2. Ouvrir l'application sur iPhone avec Safari.
-3. Importer la liste d'élèves en CSV UTF-8.
+1. Déployer les trois fichiers du dossier sur GitHub Pages ou un hébergement HTTPS.
+2. Ouvrir le site dans Safari sur iPhone.
+3. Importer la liste des élèves au format CSV UTF-8.
 4. Choisir la classe, le contrôle et le modèle.
-5. Dans « Modèles », importer une photo de référence.
-6. Sélectionner une compétence et tracer un rectangle autour de toute la colonne des cases à cocher, du premier au dernier niveau. Répéter une fois par compétence.
-7. Sur chaque copie, photographier la feuille, lancer « Analyser les croix », vérifier les niveaux proposés et corriger si nécessaire.
-8. Exporter les résultats en CSV compatible Excel. Export JSON pour sauvegarder toutes les données.
+5. Photographier une copie entière, sans recadrer trop près des tableaux.
+6. Appuyer sur « Détecter automatiquement ».
+7. Vérifier les rectangles repérés et les niveaux proposés; corriger les sélecteurs si nécessaire.
+8. Valider la copie et passer à l'élève suivant.
+9. Exporter les résultats en CSV compatible Excel ou sauvegarder les données en JSON.
 
-Limites connues
-- La V0.2 n'effectue pas encore une correction géométrique complète de perspective ni une détection autonome des tableaux. La calibration par compétence est nécessaire pour associer les marques aux bonnes lignes.
-- Les rectangles sont enregistrés en coordonnées relatives à la photo de référence : il faut garder un cadrage, une orientation et une distance aussi constants que possible. Si le cadrage change beaucoup, recalibrer.
-- Le moteur détecte la couleur rouge/rose; les marques au crayon, au bleu ou au noir ne sont pas reconnues par ce mode.
-- La division des lignes est uniforme. Si les hauteurs des lignes sont très différentes, le résultat peut être imprécis.
-- Il s'agit d'une détection assistée, pas d'une validation automatique. Vérifier chaque proposition.
-- L'import et l'export XLSX natifs ne sont pas inclus : CSV UTF-8 est utilisable dans Excel.
-- Les données sont conservées localement dans le navigateur de l'appareil. Exporter régulièrement le fichier JSON de sauvegarde.
-- Pour mettre à jour une PWA déjà installée, ouvrir le site en ligne dans Safari, actualiser, puis si nécessaire fermer/réouvrir l'application. Le cache porte maintenant le nom scan-maitrise-v02.
+Modèles fournis
+- 2AC Contrôle 1 : O.N.8 (A,D), 2.A.4 (A,B,C,D), 2.A.5 (A,B,C,D), 2.A.6 (A,B,C,D)
+- 3AC Contrôle 1 : O.N.8 (A,D), 3.N.5 (A,B,C,D), 3.N.6 (A,B,C,D)
+Les modèles restent modifiables et les prochains contrôles peuvent être créés librement.
+
+Comment fonctionne la reconnaissance
+- Segmentation de la couleur rouge/rose.
+- Regroupement des pixels voisins en marques manuscrites.
+- Filtrage des petits traits et annotations isolées.
+- Repérage des lignes horizontales imprimées près de chaque croix.
+- Calcul de la ligne du tableau à partir des bordures.
+- Association des croix aux compétences de haut en bas.
+
+Limites et précautions
+- Une croix par compétence est attendue. Si le nombre de croix détectées ne correspond pas au nombre de compétences, l'application ne propose pas de correspondance automatique et demande une vérification manuelle.
+- La reconnaissance est conçue pour les croix rouges/roses. Les marques bleues, noires, au crayon ou les encres très pâles peuvent ne pas être reconnues.
+- La photo doit montrer les tableaux lisiblement. Une forte inclinaison, un flou, une ombre importante ou des tableaux coupés peuvent empêcher la lecture des lignes.
+- La correction de perspective complète n'est pas encore intégrée. L'analyse locale des lignes tolère une légère inclinaison, mais pas une déformation importante.
+- Les résultats proposés ne sont jamais validés automatiquement : vérifier chaque copie.
+- L'import/export XLSX natif n'est pas inclus. Le CSV UTF-8 s'ouvre dans Excel.
+- Les données sont conservées dans le navigateur de l'appareil. Exporter régulièrement la sauvegarde JSON.
+- La V0.3 migre la liste d'élèves, les modèles et les résultats de la V0.1/V0.2 si les données locales sont encore présentes.
+- Pour mettre à jour une PWA installée : publier les fichiers, ouvrir le site dans Safari, actualiser deux fois si nécessaire, puis fermer/réouvrir l'icône de l'écran d'accueil. Le cache du service worker est nommé scan-maitrise-v03.
+
+Tests initiaux effectués
+Le traitement d'image a été vérifié sur deux photographies fournies dans la conversation :
+1. Photo extraite de la capture d'écran de l'application V0.1 :
+   - O.N.8 : D
+   - 2.A.4 : C
+   - 2.A.5 : D
+   - 2.A.6 : D
+2. Autre photo 2AC :
+   - O.N.8 : D
+   - 2.A.4 : A
+   - 2.A.5 : A
+   - 2.A.6 : A
+Ces essais montrent que l'analyse des lignes distingue bien les niveaux différents sur ces deux images. Ils ne constituent pas une garantie de fiabilité sur toutes les copies ni sur tous les cadrages.
 
 Avant une classe entière
-Tester sur au moins 5 à 10 copies différentes (croix fines, épaisses, proches des bordures, photos inclinées et éclairage variable). Comparer chaque suggestion avec la copie papier.
+Tester au moins 10 copies variées (croix fines/épaisses, lignes différentes, éclairage et inclinaison variables).
