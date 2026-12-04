@@ -1,60 +1,40 @@
-SCAN MAÎTRISE — PROTOTYPE V0.3
+SCAN MAÎTRISE — PROTOTYPE V0.4
 
-Changement majeur
-La calibration manuelle des cases a été supprimée du parcours normal.
-L'application cherche automatiquement les marques rouges/roses sur toute la photo,
-repère les bordures horizontales à proximité de chaque croix et calcule la ligne
-(A/B/C/D ou les niveaux configurés). Les croix sont associées aux compétences dans
-l'ordre vertical des tableaux.
+Objectif principal
+Saisir les copies en série : après validation d'une copie, l'application sélectionne automatiquement le prochain élève non traité dans l'ordre de la liste. L'enseignant n'a plus besoin de rechercher ou sélectionner le nom de l'élève entre les copies.
 
-Utilisation
-1. Déployer les trois fichiers du dossier sur GitHub Pages ou un hébergement HTTPS.
-2. Ouvrir le site dans Safari sur iPhone.
-3. Importer la liste des élèves au format CSV UTF-8.
-4. Choisir la classe, le contrôle et le modèle.
-5. Photographier une copie entière, sans recadrer trop près des tableaux.
-6. Appuyer sur « Détecter automatiquement ».
-7. Vérifier les rectangles repérés et les niveaux proposés; corriger les sélecteurs si nécessaire.
-8. Valider la copie et passer à l'élève suivant.
-9. Exporter les résultats en CSV compatible Excel ou sauvegarder les données en JSON.
+Nouveautés V0.4
+- Passage automatique au prochain élève sans résultat après validation.
+- Même passage automatique après avoir marqué un élève absent (NA).
+- Barre de progression : copies validées / effectif total et nombre restant.
+- Écran de fin lorsque tous les élèves sont traités.
+- Protection : impossible de photographier si aucune session/aucun élève actif n'est affiché.
+- Reprise : « Démarrer / reprendre » sélectionne le premier élève non traité.
+- Migration des données locales de V0.3 ou V0.1 si elles sont encore présentes dans le même navigateur et sur le même site.
+- Le moteur de détection V0.3 est conservé sans modification de ses seuils.
 
-Modèles fournis
-- 2AC Contrôle 1 : O.N.8 (A,D), 2.A.4 (A,B,C,D), 2.A.5 (A,B,C,D), 2.A.6 (A,B,C,D)
-- 3AC Contrôle 1 : O.N.8 (A,D), 3.N.5 (A,B,C,D), 3.N.6 (A,B,C,D)
-Les modèles restent modifiables et les prochains contrôles peuvent être créés librement.
+Utilisation sur iPhone
+1. Déployer les fichiers du ZIP sur GitHub Pages (ou hébergement HTTPS).
+2. Ouvrir le site dans Safari et actualiser pour charger V0.4.
+3. Importer la liste CSV, choisir classe, contrôle et modèle, puis démarrer/reprendre.
+4. Vérifier le nom affiché sur la carte « Élève en cours ».
+5. Toucher « Prendre une photo avec l'iPhone », photographier la copie, puis lancer « Détecter automatiquement ».
+6. Vérifier/corriger tous les niveaux dans les listes, puis toucher « Valider et passer au suivant ».
+7. L'application affiche immédiatement l'élève suivant et remet le formulaire photo à zéro.
+8. Pour un absent, toucher « Marquer absent (NA) » : confirmation, saisie NA pour toutes les compétences, puis passage au suivant.
+9. Quand tous les élèves sont traités, l'application affiche « Session terminée ».
+10. Exporter le CSV compatible Excel ou la sauvegarde JSON.
 
-Comment fonctionne la reconnaissance
-- Segmentation de la couleur rouge/rose.
-- Regroupement des pixels voisins en marques manuscrites.
-- Filtrage des petits traits et annotations isolées.
-- Repérage des lignes horizontales imprimées près de chaque croix.
-- Calcul de la ligne du tableau à partir des bordures.
-- Association des croix aux compétences de haut en bas.
+Important sur iOS
+Pour des raisons de sécurité d'iOS, un site web ne peut pas ouvrir automatiquement la caméra après chaque validation sans nouveau geste de l'utilisateur. Le nom du prochain élève est bien sélectionné automatiquement, mais il faut toucher le champ photo à chaque copie pour ouvrir la caméra. Le moteur et les données restent locaux.
 
-Limites et précautions
-- Une croix par compétence est attendue. Si le nombre de croix détectées ne correspond pas au nombre de compétences, l'application ne propose pas de correspondance automatique et demande une vérification manuelle.
-- La reconnaissance est conçue pour les croix rouges/roses. Les marques bleues, noires, au crayon ou les encres très pâles peuvent ne pas être reconnues.
-- La photo doit montrer les tableaux lisiblement. Une forte inclinaison, un flou, une ombre importante ou des tableaux coupés peuvent empêcher la lecture des lignes.
-- La correction de perspective complète n'est pas encore intégrée. L'analyse locale des lignes tolère une légère inclinaison, mais pas une déformation importante.
-- Les résultats proposés ne sont jamais validés automatiquement : vérifier chaque copie.
-- L'import/export XLSX natif n'est pas inclus. Le CSV UTF-8 s'ouvre dans Excel.
-- Les données sont conservées dans le navigateur de l'appareil. Exporter régulièrement la sauvegarde JSON.
-- La V0.3 migre la liste d'élèves, les modèles et les résultats de la V0.1/V0.2 si les données locales sont encore présentes.
-- Pour mettre à jour une PWA installée : publier les fichiers, ouvrir le site dans Safari, actualiser deux fois si nécessaire, puis fermer/réouvrir l'icône de l'écran d'accueil. Le cache du service worker est nommé scan-maitrise-v03.
+Export
+- CSV UTF-8 avec séparateur point-virgule, compatible avec Excel.
+- Sauvegarde JSON complète.
+- Le fichier .xlsx natif n'est pas encore intégré dans cette version.
 
-Tests initiaux effectués
-Le traitement d'image a été vérifié sur deux photographies fournies dans la conversation :
-1. Photo extraite de la capture d'écran de l'application V0.1 :
-   - O.N.8 : D
-   - 2.A.4 : C
-   - 2.A.5 : D
-   - 2.A.6 : D
-2. Autre photo 2AC :
-   - O.N.8 : D
-   - 2.A.4 : A
-   - 2.A.5 : A
-   - 2.A.6 : A
-Ces essais montrent que l'analyse des lignes distingue bien les niveaux différents sur ces deux images. Ils ne constituent pas une garantie de fiabilité sur toutes les copies ni sur tous les cadrages.
-
-Avant une classe entière
-Tester au moins 10 copies variées (croix fines/épaisses, lignes différentes, éclairage et inclinaison variables).
+Précautions
+- Vérifier le nom affiché avant chaque photo.
+- Vérifier chaque niveau détecté avant validation.
+- Le moteur de détection rouge/rose de la V0.3 est conservé. Une croix manquée ou une détection ambiguë doit être corrigée manuellement.
+- Tester sur quelques copies avant traitement complet de la classe.

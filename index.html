@@ -33,7 +33,7 @@ footer{font-size:11px;color:#667085;text-align:center;padding:20px}
 @media(min-width:700px){main{padding:22px}.panel{padding:20px}}
 </style></head>
 <body>
-<header><h1>Scan Maîtrise</h1><p>V0.3 · détection automatique des croix, vérification et export</p></header>
+<header><h1>Scan Maîtrise</h1><p>V0.4 · saisie en série, élève suivant automatique et export</p></header>
 <main>
 <div class="tabs">
 <button class="active" data-tab="setup">1. Préparer</button><button data-tab="scan">2. Scanner</button><button data-tab="results">3. Résultats</button><button data-tab="config">4. Modèles</button>
@@ -58,18 +58,19 @@ footer{font-size:11px;color:#667085;text-align:center;padding:20px}
 <section id="scan" class="panel">
 <h2>Photographier une copie</h2>
 <div class="card" id="studentCard">Prépare d'abord une classe et une liste d'élèves.</div>
+<div class="card" style="margin-top:8px"><div class="row" style="align-items:center"><strong>Progression</strong><span id="progressText" class="muted" style="text-align:right">0 / 0</span></div><div style="height:9px;background:#e7edf3;border-radius:9px;overflow:hidden;margin-top:8px"><div id="progressBar" style="height:100%;width:0%;background:#27834b;transition:width .2s"></div></div><div id="remainingText" class="muted" style="margin-top:6px">Aucun élève à traiter.</div></div>
 <label>Prendre une photo avec l'iPhone</label>
 <input id="cameraInput" type="file" accept="image/*" capture="environment">
-<p class="muted">Conseil : cadrer la feuille entière, garder le téléphone parallèle à la feuille et éviter les ombres. La photo est traitée localement.</p>
+<p class="muted">Conseil : cadrer la feuille entière, garder le téléphone parallèle à la feuille et éviter les ombres. Après validation, le prochain élève est sélectionné automatiquement. Sur iPhone, touche à nouveau le champ photo pour ouvrir la caméra (iOS exige ce geste).</p>
 <img id="photoPreview" class="preview" hidden><canvas id="analysisOverlay" class="preview" hidden></canvas>
 <div id="detectStatus" class="card" hidden></div>
 <div id="detectedFields"></div>
 <div class="toolbar">
 <button id="detectBtn" disabled>Détecter automatiquement</button>
-<button id="saveNext" disabled>Valider et élève suivant</button>
+<button id="saveNext" disabled>Valider et passer au suivant</button>
 <button id="markAbsent" class="secondary">Marquer absent (NA)</button>
 </div>
-<p class="muted">La V0.3 recherche automatiquement les marques rouges/roses sur toute la photographie, repère les lignes horizontales des tableaux et associe les croix aux compétences dans l'ordre vertical. Une croix par compétence est attendue. Aucune calibration préalable n'est nécessaire. Vérification humaine obligatoire.</p>
+<p class="muted">Après chaque validation, l'application sélectionne automatiquement le prochain élève sans résultat. Il suffit de toucher le champ photo pour ouvrir à nouveau la caméra de l'iPhone. Détection automatique des croix rouges/roses, puis vérification obligatoire.</p>
 </section>
 
 <section id="results" class="panel">
@@ -77,7 +78,7 @@ footer{font-size:11px;color:#667085;text-align:center;padding:20px}
 <div class="row"><div class="card"><div class="muted">Élèves</div><strong id="countStudents">0</strong></div><div class="card"><div class="muted">Copies validées</div><strong id="countDone">0</strong></div><div class="card"><div class="muted">À traiter</div><strong id="countTodo">0</strong></div></div>
 <div style="overflow:auto;margin-top:12px"><table id="resultsTable"></table></div>
 <div class="toolbar"><button id="exportCsv">Exporter CSV pour Excel</button><button id="exportJson" class="secondary">Sauvegarde JSON</button></div>
-<p class="muted">Le CSV est compatible avec Excel. L'export .xlsx natif sera ajouté dans une version ultérieure.</p>
+<p class="muted">Le CSV UTF-8 avec séparateur point-virgule s'ouvre directement dans Excel. Une sauvegarde JSON conserve toutes les données.</p>
 </section>
 
 <section id="config" class="panel">
@@ -87,12 +88,12 @@ footer{font-size:11px;color:#667085;text-align:center;padding:20px}
 <div class="toolbar"><button id="addComp" class="secondary">+ Ajouter une compétence</button><button id="saveModel">Enregistrer le modèle</button></div>
 <p class="muted">Aucune calibration n’est nécessaire pour analyser une copie. Les compétences et leurs niveaux sont configurables librement. Le moteur recherche automatiquement les croix rouges/roses sur la photographie.</p>
 </section>
-<footer>Prototype v0.3 · Les données restent dans le stockage local du navigateur. Ne pas utiliser pour les résultats officiels sans contrôle humain.</footer>
+<footer>Prototype v0.4 · Les données restent dans le stockage local du navigateur. Ne pas utiliser pour les résultats officiels sans contrôle humain.</footer>
 </main>
 <script>
 const $=id=>document.getElementById(id);
-const KEY='scanMaitrise_v03';
-const OLD_KEY='scanMaitrise_v01';
+const KEY='scanMaitrise_v04';
+const OLD_KEYS=['scanMaitrise_v03','scanMaitrise_v01'];
 const defaultModels=[
  {id:'2ac-c1',name:'2AC - Contrôle 1',level:'2AC',competencies:[
   {name:'O.N.8',levels:['A','D'],},{name:'2.A.4',levels:['A','B','C','D'],},{name:'2.A.5',levels:['A','B','C','D'],},{name:'2.A.6',levels:['A','B','C','D'],}]},
@@ -101,10 +102,12 @@ const defaultModels=[
 ];
 let state=JSON.parse(localStorage.getItem(KEY)||'null');
 if(!state){
- const previous=JSON.parse(localStorage.getItem(OLD_KEY)||'null');
+ let previous=null;
+ for(const oldKey of OLD_KEYS){previous=JSON.parse(localStorage.getItem(oldKey)||'null');if(previous)break;}
  if(previous){
   state=previous;
   (state.models||[]).forEach(m=>(m.competencies||[]).forEach(c=>{delete c.markZone;delete c.zones;}));
+  state.active=null;
  }else state={models:defaultModels,roster:[],results:{},active:null};
 }
 let currentImage=null,lastAnalysis=null;
@@ -121,10 +124,58 @@ function parseCSV(text){let lines=text.replace(/^\uFEFF/,'').split(/\r?\n/).filt
 $('rosterFile').onchange=async e=>{let f=e.target.files[0];if(!f)return;state.roster=parseCSV(await f.text());persist();renderRoster();};
 $('loadDemo').onclick=()=>{state.roster=[{id:'E001',nom:'Exemple',prenom:'Élève 1'},{id:'E002',nom:'Exemple',prenom:'Élève 2'},{id:'E003',nom:'Exemple',prenom:'Élève 3'}];persist();renderRoster();};
 $('clearRoster').onclick=()=>{if(confirm('Effacer la liste des élèves ?')){state.roster=[];persist();renderRoster();}};
-$('startSession').onclick=()=>{if(!state.roster.length){alert('Importe d’abord la liste des élèves ou charge les exemples.');return;}let res=sessionResults();let idx=state.roster.findIndex(s=>!res[s.id]);state.active={key:key(),index:idx<0?0:idx};persist();switchTab('scan');renderStudent();};
-function renderStudent(){if(!state.active||state.active.key!==key()){ $('studentCard').textContent='Démarre ou reprends une session depuis Préparer.';return;}let s=state.roster[state.active.index];if(!s){$('studentCard').textContent='Aucun élève sélectionné.';return;}let done=Object.keys(sessionResults()).length;$('studentCard').innerHTML=`<strong>${s.id} · ${esc(s.nom)} ${esc(s.prenom)}</strong><div class="muted">Élève ${state.active.index+1} / ${state.roster.length} · ${done} résultat(s) enregistré(s)</div>`;}
+function firstPendingIndex(res,start=0){
+ for(let i=Math.max(0,start);i<state.roster.length;i++)if(!res[state.roster[i].id])return i;
+ for(let i=0;i<Math.min(start,state.roster.length);i++)if(!res[state.roster[i].id])return i;
+ return -1;
+}
+$('startSession').onclick=()=>{
+ if(!state.roster.length){alert('Importe d’abord la liste des élèves ou charge les exemples.');return;}
+ const res=sessionResults(),idx=firstPendingIndex(res,0);
+ state.active={key:key(),index:idx<0?state.roster.length:idx};
+ persist();switchTab('scan');renderStudent();
+};
+function updateProgress(){
+ const total=state.roster.length,res=sessionResults();
+ const done=state.roster.filter(s=>!!res[s.id]).length,remaining=Math.max(0,total-done);
+ $('progressText').textContent=`${done} / ${total}`;
+ $('progressBar').style.width=total?`${done/total*100}%`:'0%';
+ $('remainingText').textContent=remaining?`${remaining} élève(s) restant(s)`:'Tous les élèves ont été traités.';
+}
+function resetCurrentCopy(){
+ currentImage=null;lastAnalysis=null;
+ $('cameraInput').value='';
+ $('photoPreview').hidden=true;$('analysisOverlay').hidden=true;
+ $('detectStatus').hidden=true;$('detectedFields').innerHTML='';
+ $('detectBtn').disabled=true;$('saveNext').disabled=true;
+}
+function renderStudent(){
+ updateProgress();
+ if(!state.active||state.active.key!==key()){
+  $('studentCard').textContent='Démarre ou reprends une session depuis Préparer.';
+  $('cameraInput').disabled=true;$('markAbsent').disabled=true;return;
+ }
+ const s=state.roster[state.active.index];
+ if(!s){
+  $('studentCard').innerHTML='<strong>Session terminée !</strong><div class="muted">Toutes les copies de cette classe ont été traitées. Tu peux consulter les résultats ou exporter le fichier Excel-compatible.</div>';
+  $('cameraInput').disabled=true;$('markAbsent').disabled=true;resetCurrentCopy();return;
+ }
+ const done=state.roster.filter(x=>!!sessionResults()[x.id]).length;
+ $('studentCard').innerHTML=`<strong>${esc(s.id)} · ${esc(s.nom)} ${esc(s.prenom)}</strong><div class="muted">Élève ${state.active.index+1} / ${state.roster.length} · ${done} copie(s) validée(s)</div>`;
+ $('cameraInput').disabled=false;$('markAbsent').disabled=false;
+}
 function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
-$('cameraInput').onchange=async e=>{let f=e.target.files[0];if(!f)return;currentImage=await createImageBitmap(f);let url=URL.createObjectURL(f);$('photoPreview').src=url;$('photoPreview').hidden=false;$('analysisOverlay').hidden=true;$('detectBtn').disabled=false;$('saveNext').disabled=true;$('detectStatus').hidden=true;$('detectedFields').innerHTML='';};
+$('cameraInput').onchange=async e=>{
+ let f=e.target.files[0];if(!f)return;
+ if(!state.active||state.active.key!==key()||!state.roster[state.active.index]){alert('Démarre une session et vérifie l’élève affiché avant de photographier.');e.target.value='';return;}
+ try{
+  currentImage=await createImageBitmap(f);lastAnalysis=null;
+  if($('photoPreview').dataset.url)URL.revokeObjectURL($('photoPreview').dataset.url);
+  const url=URL.createObjectURL(f);$('photoPreview').dataset.url=url;$('photoPreview').src=url;
+  $('photoPreview').hidden=false;$('analysisOverlay').hidden=true;
+  $('detectBtn').disabled=false;$('saveNext').disabled=true;$('detectStatus').hidden=true;$('detectedFields').innerHTML='';
+ }catch(err){alert('Impossible de lire cette photo. Reprends la photographie.');}
+};
 function buildFields(values={}){let m=activeModel();$('detectedFields').innerHTML='';m.competencies.forEach((c,i)=>{let div=document.createElement('div');div.className='card';div.style.marginTop='8px';let html=`<strong>${esc(c.name)}</strong><div class="grid" style="margin-top:8px">`;html+=`<div><label>Niveau reconnu</label><select data-comp="${i}"><option value="">À vérifier</option>${c.levels.map(l=>`<option ${values[i]===l?'selected':''}>${l}</option>`).join('')}<option value="NA">NA</option></select></div><div><label>Confiance</label><span class="pill" id="conf${i}">À contrôler</span></div></div>`;div.innerHTML=html;$('detectedFields').append(div);});}
 
 
@@ -269,10 +320,31 @@ $('detectBtn').onclick=()=>{
   }finally{$('detectBtn').disabled=false;$('detectBtn').textContent='Détecter automatiquement';}
  },30);
 };
-$('saveNext').onclick=()=>{if(!state.active||!state.roster[state.active.index])return;let selects=[...$('detectedFields').querySelectorAll('select')];let values=selects.map(s=>s.value);if(values.some(v=>!v)){alert('Complète ou corrige tous les niveaux avant validation.');return;}let student=state.roster[state.active.index],res=sessionResults();res[student.id]={student,values,model:activeModel().id,at:new Date().toISOString()};setSessionResults(res);advance();};
-function advance(){let res=sessionResults(),next=state.roster.findIndex(s=>!res[s.id]);state.active.index=next<0?state.roster.length-1:next;persist();$('cameraInput').value='';$('photoPreview').hidden=true;$('analysisOverlay').hidden=true;$('detectStatus').hidden=true;$('detectedFields').innerHTML='';$('detectBtn').disabled=true;$('saveNext').disabled=true;renderStudent();renderResults();}
-$('markAbsent').onclick=()=>{if(!state.active)return;let s=state.roster[state.active.index];if(!s)return;let res=sessionResults();res[s.id]={student:s,values:activeModel().competencies.map(()=> 'NA'),model:activeModel().id,at:new Date().toISOString()};setSessionResults(res);advance();};
-function renderResults(){let m=activeModel(),res=sessionResults();$('countStudents').textContent=state.roster.length;$('countDone').textContent=Object.keys(res).length;$('countTodo').textContent=Math.max(0,state.roster.length-Object.keys(res).length);let html='<tr><th>Élève</th>'+m.competencies.map(c=>`<th>${esc(c.name)}</th>`).join('')+'</tr>';state.roster.forEach(s=>{let r=res[s.id];html+='<tr><td>'+esc(s.nom+' '+s.prenom)+'</td>'+m.competencies.map((c,i)=>`<td>${r?esc(r.values[i]||'—'):'—'}</td>`).join('')+'</tr>';});$('resultsTable').innerHTML=html;}
+function moveToNextStudent(currentIndex){
+ const res=sessionResults(),next=firstPendingIndex(res,currentIndex+1);
+ state.active.index=next<0?state.roster.length:next;
+ persist();resetCurrentCopy();renderStudent();renderResults();
+}
+$('saveNext').onclick=()=>{
+ if(!state.active||state.active.key!==key())return;
+ const student=state.roster[state.active.index];if(!student)return;
+ const selects=[...$('detectedFields').querySelectorAll('select')],values=selects.map(s=>s.value);
+ if(values.length!==activeModel().competencies.length||values.some(v=>!v)){
+  alert('Vérifie et complète le niveau de chaque compétence avant de valider.');return;
+ }
+ const currentIndex=state.active.index,res=sessionResults();
+ res[student.id]={student,values,model:activeModel().id,at:new Date().toISOString()};
+ setSessionResults(res);moveToNextStudent(currentIndex);
+};
+$('markAbsent').onclick=()=>{
+ if(!state.active||state.active.key!==key())return;
+ const student=state.roster[state.active.index];if(!student)return;
+ if(!confirm(`Confirmer l’absence de ${student.nom} ${student.prenom} ? Toutes ses compétences seront marquées NA.`))return;
+ const currentIndex=state.active.index,res=sessionResults();
+ res[student.id]={student,values:activeModel().competencies.map(()=> 'NA'),model:activeModel().id,at:new Date().toISOString(),absent:true};
+ setSessionResults(res);moveToNextStudent(currentIndex);
+};
+function renderResults(){let m=activeModel(),res=sessionResults();$('countStudents').textContent=state.roster.length;$('countDone').textContent=state.roster.filter(s=>!!res[s.id]).length;$('countTodo').textContent=Math.max(0,state.roster.length-state.roster.filter(s=>!!res[s.id]).length);let html='<tr><th>Élève</th>'+m.competencies.map(c=>`<th>${esc(c.name)}</th>`).join('')+'</tr>';state.roster.forEach(s=>{let r=res[s.id];html+='<tr><td>'+esc(s.nom+' '+s.prenom)+'</td>'+m.competencies.map((c,i)=>`<td>${r?esc(r.values[i]||'—'):'—'}</td>`).join('')+'</tr>';});$('resultsTable').innerHTML=html;}
 $('exportCsv').onclick=()=>{let m=activeModel(),res=sessionResults();let rows=[['ID','Nom','Prenom',...m.competencies.map(c=>c.name)]];state.roster.forEach(s=>{let r=res[s.id];rows.push([s.id,s.nom,s.prenom,...m.competencies.map((c,i)=>r?(r.values[i]||''): '')]);});let csv='\uFEFF'+rows.map(r=>r.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(';')).join('\r\n');download(csv,`${$('className').value}_${$('controlName').value}.csv`,'text/csv;charset=utf-8');};
 $('exportJson').onclick=()=>download(JSON.stringify(state,null,2),'scan-maitrise-sauvegarde.json','application/json');
 function download(content,name,type){let a=document.createElement('a'),u=URL.createObjectURL(new Blob([content],{type}));a.href=u;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(u),1000);}
