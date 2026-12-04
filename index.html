@@ -33,7 +33,7 @@ footer{font-size:11px;color:#667085;text-align:center;padding:20px}
 @media(min-width:700px){main{padding:22px}.panel{padding:20px}}
 </style></head>
 <body>
-<header><h1>Scan Maîtrise</h1><p>Prototype local · caméra, détection assistée, vérification et export</p></header>
+<header><h1>Scan Maîtrise</h1><p>V0.2 · détection des marques rouges par ligne, vérification et export</p></header>
 <main>
 <div class="tabs">
 <button class="active" data-tab="setup">1. Préparer</button><button data-tab="scan">2. Scanner</button><button data-tab="results">3. Résultats</button><button data-tab="config">4. Modèles</button>
@@ -69,7 +69,7 @@ footer{font-size:11px;color:#667085;text-align:center;padding:20px}
 <button id="saveNext" disabled>Valider et élève suivant</button>
 <button id="markAbsent" class="secondary">Marquer absent (NA)</button>
 </div>
-<p class="muted">La détection automatique du prototype recherche une encre rouge/rose dans les zones calibrées. Toute détection doit être vérifiée avant validation.</p>
+<p class="muted">La V0.2 recherche les pixels rouges/roses dans chaque ligne des zones calibrées. Une seule zone par tableau suffit. Vérification humaine obligatoire.</p>
 </section>
 
 <section id="results" class="panel">
@@ -85,14 +85,14 @@ footer{font-size:11px;color:#667085;text-align:center;padding:20px}
 <label>Nom du modèle</label><input id="modelName" type="text" value="2AC - Contrôle 1">
 <label>Compétences du modèle</label><div id="competencies"></div>
 <div class="toolbar"><button id="addComp" class="secondary">+ Ajouter une compétence</button><button id="saveModel">Enregistrer le modèle</button></div>
-<h3>Calibration des zones de cases</h3>
-<p class="muted">Étape expérimentale : charge une photo du modèle ou d'une copie, puis sélectionne la zone de chaque case à analyser. Les zones sont mémorisées en coordonnées relatives à l'image. Pour le moment, il faut refaire une photo cadrée de manière similaire pour obtenir une détection utile.</p>
+<h3>Calibration simplifiée des tableaux</h3>
+<p class="muted">Une seule calibration par compétence : charge une photo de référence, sélectionne la compétence puis trace un rectangle autour de toute la colonne de cases (toutes les lignes A/B/C/D, sans le titre du tableau). L'application divise automatiquement cette zone en autant de lignes que de niveaux. Il n'est plus nécessaire de tracer un rectangle pour chaque case.</p>
 <label>Image de référence pour calibrer</label><input id="calibFile" type="file" accept="image/*">
 <canvas id="calibCanvas" class="preview"></canvas>
 <div id="calibControls"></div>
 <div class="toolbar"><button id="clearCalibration" class="secondary">Effacer les zones</button><button id="saveCalibration">Enregistrer la calibration</button></div>
 </section>
-<footer>Prototype v0.1 · Les données restent dans le stockage local du navigateur. Ne pas utiliser pour les résultats officiels sans contrôle humain.</footer>
+<footer>Prototype v0.2 · Les données restent dans le stockage local du navigateur. Ne pas utiliser pour les résultats officiels sans contrôle humain.</footer>
 </main>
 <script>
 const $=id=>document.getElementById(id);
@@ -104,7 +104,8 @@ const defaultModels=[
   {name:'O.N.8',levels:['A','D'],zones:[]},{name:'3.N.5',levels:['A','B','C','D'],zones:[]},{name:'3.N.6',levels:['A','B','C','D'],zones:[]}]}
 ];
 let state=JSON.parse(localStorage.getItem(KEY)||'null')||{models:defaultModels,roster:[],results:{},active:null};
-let currentImage=null,calibImage=null,calibComp=0,calibLevel=0,dragStart=null,dragRect=null;
+// Migration depuis V0.1 : les anciennes zones par case ne sont pas reprises automatiquement.
+let currentImage=null,calibImage=null,calibComp=0,dragStart=null,dragRect=null;
 function persist(){localStorage.setItem(KEY,JSON.stringify(state));}
 function key(){return `${$('className').value}__${$('controlName').value}`;}
 function activeModel(){return state.models.find(m=>m.id===$('modelSelect').value)||state.models[0];}
@@ -123,8 +124,64 @@ function renderStudent(){if(!state.active||state.active.key!==key()){ $('student
 function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 $('cameraInput').onchange=async e=>{let f=e.target.files[0];if(!f)return;currentImage=await createImageBitmap(f);let url=URL.createObjectURL(f);$('photoPreview').src=url;$('photoPreview').hidden=false;$('detectBtn').disabled=false;$('saveNext').disabled=true;$('detectStatus').hidden=true;$('detectedFields').innerHTML='';};
 function buildFields(values={}){let m=activeModel();$('detectedFields').innerHTML='';m.competencies.forEach((c,i)=>{let div=document.createElement('div');div.className='card';div.style.marginTop='8px';let html=`<strong>${esc(c.name)}</strong><div class="grid" style="margin-top:8px">`;html+=`<div><label>Niveau reconnu</label><select data-comp="${i}"><option value="">À vérifier</option>${c.levels.map(l=>`<option ${values[i]===l?'selected':''}>${l}</option>`).join('')}<option value="NA">NA</option></select></div><div><label>Confiance</label><span class="pill" id="conf${i}">À contrôler</span></div></div>`;div.innerHTML=html;$('detectedFields').append(div);});}
-function redRatio(img,rect){if(!rect)return null;let c=document.createElement('canvas'),w=img.naturalWidth||img.width,h=img.naturalHeight||img.height;c.width=w;c.height=h;let ctx=c.getContext('2d',{willReadFrequently:true});ctx.drawImage(img,0,0,w,h);let x=Math.max(0,Math.floor(rect.x*w)),y=Math.max(0,Math.floor(rect.y*h)),rw=Math.max(1,Math.floor(rect.w*w)),rh=Math.max(1,Math.floor(rect.h*h));let d=ctx.getImageData(x,y,Math.min(rw,w-x),Math.min(rh,h-y)).data,n=0,red=0;for(let p=0;p<d.length;p+=4){let R=d[p],G=d[p+1],B=d[p+2];n++;if(R>100&&R>G*1.25&&R>B*1.15&&G<180)red++;}return n?red/n:0;}
-$('detectBtn').onclick=()=>{let m=activeModel();let vals={},notes=[];m.competencies.forEach((c,i)=>{let hits=[];c.levels.forEach((l,j)=>{let r=c.zones[j];let ratio=redRatio(currentImage,r);if(ratio!==null&&ratio>0.018)hits.push({l,ratio});});if(hits.length===1){vals[i]=hits[0].l;notes.push(`${c.name} : ${hits[0].l} (${(hits[0].ratio*100).toFixed(1)} % pixels rouges)`);}else{vals[i]='';notes.push(`${c.name} : ${hits.length===0?'aucune croix détectée':'plusieurs croix détectées'} — vérification nécessaire`);}});buildFields(vals);$('detectStatus').hidden=false;$('detectStatus').innerHTML='<strong>Analyse terminée</strong><br>'+notes.map(esc).join('<br>')+'<p class="muted">La détection automatique fonctionne uniquement si les zones ont été calibrées et si le cadrage est comparable. Confirme chaque niveau.</p>';$('saveNext').disabled=false;};
+
+function getRedPixels(img,rect){
+ if(!rect)return {count:0,ratio:0,score:0};
+ const maxW=1500,scale=Math.min(1,maxW/img.width),w=Math.round(img.width*scale),h=Math.round(img.height*scale);
+ const c=document.createElement('canvas');c.width=w;c.height=h;
+ const ctx=c.getContext('2d',{willReadFrequently:true});ctx.drawImage(img,0,0,w,h);
+ const x0=Math.max(0,Math.floor(rect.x*w)),y0=Math.max(0,Math.floor(rect.y*h));
+ const rw=Math.max(1,Math.min(w-x0,Math.floor(rect.w*w))),rh=Math.max(1,Math.min(h-y0,Math.floor(rect.h*h)));
+ const data=ctx.getImageData(x0,y0,rw,rh).data;
+ let count=0, total=0, minX=rw,minY=rh,maxX=0,maxY=0;
+ // Tolérance aux encres rouges, roses et aux variations d'éclairage.
+ for(let y=2;y<rh-2;y++)for(let x=2;x<rw-2;x++){
+  const p=(y*rw+x)*4,R=data[p],G=data[p+1],B=data[p+2];
+  const max=Math.max(R,G,B),min=Math.min(R,G,B),delta=max-min;
+  const sat=max?delta/max:0;
+  let hue=0;
+  if(delta){if(max===R)hue=60*(((G-B)/delta)%6);else if(max===G)hue=60*((B-R)/delta+2);else hue=60*((R-G)/delta+4);if(hue<0)hue+=360;}
+  const redHue=(hue<=18||hue>=342);
+  if(redHue&&sat>0.22&&R>65&&R>G*1.12&&R>B*1.08&&max<252){
+   count++;if(x<minX)minX=x;if(y<minY)minY=y;if(x>maxX)maxX=x;if(y>maxY)maxY=y;
+  }
+  total++;
+ }
+ const ratio=total?count/total:0;
+ const boxArea=count?Math.max(1,(maxX-minX+1)*(maxY-minY+1)):1;
+ // score combine la quantité et la concentration; évite de confondre un point isolé avec une croix.
+ const score=count/Math.max(1,Math.sqrt(boxArea));
+ return {count,ratio,score};
+}
+function rowZone(zone,index,total){
+ const gap=0.035, usable=1-gap*(total-1), band=usable/total;
+ return {x:zone.x,y:zone.y+index*(band+gap)*zone.h,w:zone.w,h:band*zone.h};
+}
+function detectRows(img,comp){
+ if(!comp.markZone)return {hits:[],scores:[],uncalibrated:true};
+ const scores=comp.levels.map((level,i)=>{
+  const z=rowZone(comp.markZone,i,comp.levels.length),m=getRedPixels(img,z);
+  return {level,count:m.count,ratio:m.ratio,score:m.score};
+ });
+ // Seuil permissif, car les croix au stylo sont fines. Le contrôle visuel reste obligatoire.
+ const hits=scores.filter(s=>s.count>=9&&s.score>=1.5);
+ return {hits,scores,uncalibrated:false};
+}
+$('detectBtn').onclick=()=>{
+ let m=activeModel(),vals={},notes=[],needsCalibration=[];
+ m.competencies.forEach((c,i)=>{
+  const d=detectRows(currentImage,c);
+  if(d.uncalibrated){vals[i]='';needsCalibration.push(c.name);notes.push(`${c.name} : zone du tableau non calibrée`);return;}
+  if(d.hits.length===1){vals[i]=d.hits[0].level;notes.push(`${c.name} : ${d.hits[0].level} — ${d.hits[0].count} pixels rouges détectés`);}
+  else if(d.hits.length===0){vals[i]='';notes.push(`${c.name} : aucune marque rouge suffisamment nette — vérifier la zone et choisir le niveau`);}
+  else{vals[i]='';notes.push(`${c.name} : plusieurs lignes semblent marquées (${d.hits.map(h=>h.level).join(', ')}) — vérification nécessaire`);}
+ });
+ buildFields(vals);
+ $('detectStatus').hidden=false;
+ $('detectStatus').innerHTML='<strong>Analyse terminée — détection assistée</strong><br>'+notes.map(esc).join('<br>')+
+ '<p class="muted">'+(needsCalibration.length?`À calibrer : ${needsCalibration.map(esc).join(', ')}. `:'')+'Le moteur tolère maintenant les encres rouges/roses et analyse les lignes entières. Il ne valide jamais seul : contrôle chaque niveau avant enregistrement.</p>';
+ $('saveNext').disabled=false;
+};
 $('saveNext').onclick=()=>{if(!state.active||!state.roster[state.active.index])return;let selects=[...$('detectedFields').querySelectorAll('select')];let values=selects.map(s=>s.value);if(values.some(v=>!v)){alert('Complète ou corrige tous les niveaux avant validation.');return;}let student=state.roster[state.active.index],res=sessionResults();res[student.id]={student,values,model:activeModel().id,at:new Date().toISOString()};setSessionResults(res);advance();};
 function advance(){let res=sessionResults(),next=state.roster.findIndex(s=>!res[s.id]);state.active.index=next<0?state.roster.length-1:next;persist();$('cameraInput').value='';$('photoPreview').hidden=true;$('detectStatus').hidden=true;$('detectedFields').innerHTML='';$('detectBtn').disabled=true;$('saveNext').disabled=true;renderStudent();renderResults();}
 $('markAbsent').onclick=()=>{if(!state.active)return;let s=state.roster[state.active.index];if(!s)return;let res=sessionResults();res[s.id]={student:s,values:activeModel().competencies.map(()=> 'NA'),model:activeModel().id,at:new Date().toISOString()};setSessionResults(res);advance();};
@@ -137,12 +194,35 @@ $('modelSelect').onchange=renderModelEditor;
 $('addComp').onclick=()=>{let m=activeModel();m.competencies.push({name:'Nouvelle compétence',levels:['A','B','C','D'],zones:[]});renderModelEditor();};
 $('saveModel').onclick=()=>{let m=activeModel();m.name=$('modelName').value;persist();refreshModels();alert('Modèle enregistré.');};
 $('calibFile').onchange=async e=>{let f=e.target.files[0];if(!f)return;calibImage=await createImageBitmap(f);drawCalib();renderCalibControls();};
-function drawCalib(){let c=$('calibCanvas'),ctx=c.getContext('2d');if(!calibImage)return;let max=850,scale=Math.min(1,max/calibImage.width);c.width=calibImage.width*scale;c.height=calibImage.height*scale;ctx.drawImage(calibImage,0,0,c.width,c.height);let m=activeModel();m.competencies.forEach((comp,ci)=>comp.zones.forEach((z,zi)=>{if(!z)return;ctx.strokeStyle='#00a050';ctx.lineWidth=2;ctx.strokeRect(z.x*c.width,z.y*c.height,z.w*c.width,z.h*c.height);ctx.fillStyle='#00a050';ctx.fillText(`${comp.name} ${comp.levels[zi]}`,z.x*c.width,z.y*c.height-3);}));}
-function renderCalibControls(){let m=activeModel();$('calibControls').innerHTML='';m.competencies.forEach((c,i)=>{let d=document.createElement('div');d.className='card';d.innerHTML=`<strong>${esc(c.name)}</strong><div class="muted">Choisir une ligne, puis tracer au doigt/à la souris un rectangle autour de la case vide.</div><select data-ci="${i}">${c.levels.map((l,j)=>`<option value="${j}">${l}</option>`).join('')}</select>`;d.querySelector('select').onchange=e=>{calibComp=i;calibLevel=+e.target.value;};$('calibControls').append(d);});}
+
+function drawCalib(){
+ let c=$('calibCanvas'),ctx=c.getContext('2d');if(!calibImage)return;
+ let max=1000,scale=Math.min(1,max/calibImage.width);c.width=calibImage.width*scale;c.height=calibImage.height*scale;
+ ctx.drawImage(calibImage,0,0,c.width,c.height);
+ let m=activeModel();m.competencies.forEach((comp,ci)=>{let z=comp.markZone;if(!z)return;
+  ctx.strokeStyle='#008a45';ctx.lineWidth=3;ctx.strokeRect(z.x*c.width,z.y*c.height,z.w*c.width,z.h*c.height);
+  ctx.fillStyle='#008a45';ctx.font='bold 16px sans-serif';ctx.fillText(comp.name,z.x*c.width,Math.max(16,z.y*c.height-5));
+  comp.levels.forEach((l,i)=>{let rz=rowZone(z,i,comp.levels.length);ctx.strokeStyle='rgba(0,120,60,.65)';ctx.lineWidth=1;ctx.strokeRect(rz.x*c.width,rz.y*c.height,rz.w*c.width,rz.h*c.height);ctx.fillText(l,Math.max(2,(rz.x+rz.w)*c.width+4),rz.y*c.height+14);});
+ });
+}
+function renderCalibControls(){
+ let m=activeModel();$('calibControls').innerHTML='';
+ m.competencies.forEach((c,i)=>{let d=document.createElement('div');d.className='card';
+ d.innerHTML=`<strong>${esc(c.name)}</strong><div class="muted">${c.levels.length} ligne(s) : ${esc(c.levels.join(' · '))}</div><button type="button" class="secondary" style="margin-top:7px">Choisir cette compétence</button><span class="pill" style="margin-left:6px">${c.markZone?'Zone définie':'À calibrer'}</span>`;
+ d.querySelector('button').onclick=()=>{calibComp=i;[...$('calibControls').querySelectorAll('button')].forEach(b=>b.classList.add('secondary'));d.querySelector('button').classList.remove('secondary');};
+ $('calibControls').append(d);
+ });
+ if(m.competencies.length)calibComp=Math.min(calibComp,m.competencies.length-1);
+}
 const canvas=$('calibCanvas');
 canvas.onpointerdown=e=>{if(!calibImage)return;let r=canvas.getBoundingClientRect();dragStart={x:(e.clientX-r.left)/r.width,y:(e.clientY-r.top)/r.height};canvas.setPointerCapture(e.pointerId);};
-canvas.onpointerup=e=>{if(!dragStart)return;let r=canvas.getBoundingClientRect(),end={x:(e.clientX-r.left)/r.width,y:(e.clientY-r.top)/r.height};let rect={x:Math.min(dragStart.x,end.x),y:Math.min(dragStart.y,end.y),w:Math.abs(end.x-dragStart.x),h:Math.abs(end.y-dragStart.y)};if(rect.w>.005&&rect.h>.005){activeModel().competencies[calibComp].zones[calibLevel]=rect;persist();drawCalib();}dragStart=null;};
-$('clearCalibration').onclick=()=>{activeModel().competencies.forEach(c=>c.zones=[]);persist();drawCalib();};
+canvas.onpointerup=e=>{
+ if(!dragStart)return;let r=canvas.getBoundingClientRect(),end={x:(e.clientX-r.left)/r.width,y:(e.clientY-r.top)/r.height};
+ let rect={x:Math.min(dragStart.x,end.x),y:Math.min(dragStart.y,end.y),w:Math.abs(end.x-dragStart.x),h:Math.abs(end.y-dragStart.y)};
+ if(rect.w>.008&&rect.h>.008){activeModel().competencies[calibComp].markZone=rect;persist();drawCalib();renderCalibControls();}
+ dragStart=null;
+};
+$('clearCalibration').onclick=()=>{activeModel().competencies.forEach(c=>delete c.markZone);persist();drawCalib();};
 $('saveCalibration').onclick=()=>{persist();alert('Calibration enregistrée sur cet appareil.');};
 refreshModels();renderRoster();renderCalibControls();
 if('serviceWorker'in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('./sw.js').catch(()=>{});
