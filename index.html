@@ -33,7 +33,7 @@ footer{font-size:11px;color:#667085;text-align:center;padding:20px}
 @media(min-width:700px){main{padding:22px}.panel{padding:20px}}
 </style></head>
 <body>
-<header><h1>Scan Maîtrise</h1><p>V0.4 · saisie en série, élève suivant automatique et export</p></header>
+<header><h1>Scan Maîtrise</h1><p>V0.5 · import du classeur Excel et remplissage direct</p></header>
 <main>
 <div class="tabs">
 <button class="active" data-tab="setup">1. Préparer</button><button data-tab="scan">2. Scanner</button><button data-tab="results">3. Résultats</button><button data-tab="config">4. Modèles</button>
@@ -41,13 +41,19 @@ footer{font-size:11px;color:#667085;text-align:center;padding:20px}
 
 <section id="setup" class="panel active">
 <h2>Préparer une session</h2>
+<div class="card" style="margin-bottom:12px">
+ <strong>Importer le classeur Excel de la classe</strong>
+ <label for="workbookFile">Fichier Excel (.xlsx)</label>
+ <input id="workbookFile" type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet">
+ <div id="workbookSummary" class="muted" style="margin-top:8px">Aucun classeur importé. Tu peux importer directement ton fichier de suivi.</div>
+</div>
 <div class="grid">
 <div><label>Classe</label><select id="className"><option>2AC-12</option><option>3AC-12</option><option>3AC-13</option><option>3AC-14</option></select></div>
 <div><label>Contrôle</label><input id="controlName" type="text" value="Contrôle 1"></div>
 </div>
 <label>Liste des élèves (CSV)</label>
 <input id="rosterFile" type="file" accept=".csv,text/csv">
-<p class="muted">CSV avec au minimum les colonnes Nom et Prénom (ou Nom;Prénom). Exporter la liste Excel en CSV UTF-8 avant importation. Les élèves sont conservés sur cet appareil.</p>
+<p class="muted">Import facultatif d'une liste nominative CSV. Si tu importes le classeur Excel ci-dessus, les identifiants et numéros d'élèves sont récupérés automatiquement depuis le classeur.</p>
 <div class="row"><button id="loadDemo" class="secondary">Charger 3 élèves de démonstration</button><button id="clearRoster" class="secondary">Effacer la liste</button></div>
 <div id="rosterSummary" class="card" style="margin-top:12px">Aucune liste chargée.</div>
 <label>Modèle à utiliser</label><select id="modelSelect"></select>
@@ -77,7 +83,7 @@ footer{font-size:11px;color:#667085;text-align:center;padding:20px}
 <h2>Résultats de la session</h2>
 <div class="row"><div class="card"><div class="muted">Élèves</div><strong id="countStudents">0</strong></div><div class="card"><div class="muted">Copies validées</div><strong id="countDone">0</strong></div><div class="card"><div class="muted">À traiter</div><strong id="countTodo">0</strong></div></div>
 <div style="overflow:auto;margin-top:12px"><table id="resultsTable"></table></div>
-<div class="toolbar"><button id="exportCsv">Exporter CSV pour Excel</button><button id="exportJson" class="secondary">Sauvegarde JSON</button></div>
+<div class="toolbar"><button id="exportXlsx">Exporter le classeur Excel rempli (.xlsx)</button><button id="exportCsv" class="secondary">Exporter CSV</button><button id="exportJson" class="secondary">Sauvegarde JSON</button></div>
 <p class="muted">Le CSV UTF-8 avec séparateur point-virgule s'ouvre directement dans Excel. Une sauvegarde JSON conserve toutes les données.</p>
 </section>
 
@@ -88,12 +94,13 @@ footer{font-size:11px;color:#667085;text-align:center;padding:20px}
 <div class="toolbar"><button id="addComp" class="secondary">+ Ajouter une compétence</button><button id="saveModel">Enregistrer le modèle</button></div>
 <p class="muted">Aucune calibration n’est nécessaire pour analyser une copie. Les compétences et leurs niveaux sont configurables librement. Le moteur recherche automatiquement les croix rouges/roses sur la photographie.</p>
 </section>
-<footer>Prototype v0.4 · Les données restent dans le stockage local du navigateur. Ne pas utiliser pour les résultats officiels sans contrôle humain.</footer>
+<footer>Prototype v0.5 · Les données restent dans le stockage local du navigateur. Ne pas utiliser pour les résultats officiels sans contrôle humain.</footer>
 </main>
+<script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
 <script>
 const $=id=>document.getElementById(id);
-const KEY='scanMaitrise_v04';
-const OLD_KEYS=['scanMaitrise_v03','scanMaitrise_v01'];
+const KEY='scanMaitrise_v05';
+const OLD_KEYS=['scanMaitrise_v04','scanMaitrise_v03','scanMaitrise_v01'];
 const defaultModels=[
  {id:'2ac-c1',name:'2AC - Contrôle 1',level:'2AC',competencies:[
   {name:'O.N.8',levels:['A','D'],},{name:'2.A.4',levels:['A','B','C','D'],},{name:'2.A.5',levels:['A','B','C','D'],},{name:'2.A.6',levels:['A','B','C','D'],}]},
@@ -110,6 +117,7 @@ if(!state){
   state.active=null;
  }else state={models:defaultModels,roster:[],results:{},active:null};
 }
+if(!state.template)state.template=null;
 let currentImage=null,lastAnalysis=null;
 function persist(){localStorage.setItem(KEY,JSON.stringify(state));}
 function key(){return `${$('className').value}__${$('controlName').value}`;}
@@ -120,6 +128,78 @@ function switchTab(id){document.querySelectorAll('.panel').forEach(p=>p.classLis
 document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>switchTab(b.dataset.tab));
 function refreshModels(){let s=$('modelSelect');s.innerHTML='';state.models.forEach(m=>{let o=document.createElement('option');o.value=m.id;o.textContent=m.name;s.append(o)});renderModelEditor();}
 function renderRoster(){ $('rosterSummary').textContent=state.roster.length?`${state.roster.length} élèves chargés. Premier : ${state.roster[0].nom} ${state.roster[0].prenom}`:'Aucune liste chargée.';}
+function cellText(v){
+ if(v===null||v===undefined)return '';
+ if(typeof v==='object'){
+  if(v.text!==undefined)return String(v.text);
+  if(v.richText)return v.richText.map(x=>x.text||'').join('');
+  if(v.result!==undefined)return String(v.result);
+  if(v.hyperlink)return String(v.text||v.hyperlink);
+ }
+ return String(v).trim();
+}
+function normalizeCode(v){return cellText(v).toUpperCase().replace(/[\s.*_-]/g,'').replace(/É/g,'E');}
+function addClassOption(value){
+ const sel=$('className');let opt=[...sel.options].find(o=>o.value===value);
+ if(!opt){opt=document.createElement('option');opt.value=value;opt.textContent=value;sel.append(opt);}
+ sel.value=value;
+}
+function workbookRows(ws){
+ let headerRow=0;
+ for(let r=1;r<=ws.rowCount;r++){
+  const b=normalizeCode(ws.getRow(r).getCell(2).value),c=cellText(ws.getRow(r).getCell(3).value).toLowerCase();
+  if((b==='الرمز'||b==='CODE'||b==='CODECOMPETENCE')&&(c.includes('الكفايات')||c.includes('competence'))){headerRow=r;break;}
+ }
+ if(!headerRow)throw new Error('La ligne des en-têtes (الرمز / الكفايات) est introuvable.');
+ const idRow=headerRow-1,studentCols=[];
+ for(let col=4;col<=ws.columnCount;col++){
+  const id=cellText(ws.getRow(idRow).getCell(col).value);
+  if(id)studentCols.push({col,id,number:cellText(ws.getRow(headerRow).getCell(col).value)||String(studentCols.length+1)});
+ }
+ if(!studentCols.length)throw new Error('Aucun identifiant d’élève trouvé sur la ligne précédant les en-têtes.');
+ const competencies=[];
+ for(let r=headerRow+1;r<=ws.rowCount;r++){
+  const code=cellText(ws.getRow(r).getCell(2).value),description=cellText(ws.getRow(r).getCell(3).value);
+  if(!code&&!description)break;
+  if(code)competencies.push({row:r,code,description});
+ }
+ if(!competencies.length)throw new Error('Aucune compétence trouvée sous les en-têtes.');
+ return {headerRow,idRow,studentCols,competencies};
+}
+function toBase64(buffer){
+ const bytes=new Uint8Array(buffer);let binary='';
+ for(let i=0;i<bytes.length;i+=0x8000)binary+=String.fromCharCode(...bytes.subarray(i,i+0x8000));
+ return btoa(binary);
+}
+function fromBase64(b64){
+ const binary=atob(b64),bytes=new Uint8Array(binary.length);
+ for(let i=0;i<binary.length;i++)bytes[i]=binary.charCodeAt(i);
+ return bytes.buffer;
+}
+$('workbookFile').onchange=async e=>{
+ const file=e.target.files[0];if(!file)return;
+ if(!window.ExcelJS){alert('Le module Excel n’est pas encore chargé. Vérifie la connexion Internet puis recharge la page.');return;}
+ try{
+  const buffer=await file.arrayBuffer(),book=new ExcelJS.Workbook();
+  await book.xlsx.load(buffer);
+  const ws=book.worksheets[0];if(!ws)throw new Error('Le classeur ne contient aucune feuille.');
+  const layout=workbookRows(ws);
+  let classValue=cellText(ws.getRow(4).getCell(7).value);
+  if(!classValue)classValue=$('className').value;
+  addClassOption(classValue);
+  const roster=layout.studentCols.map(st=>({id:st.id,nom:`Élève ${st.number}`,prenom:'',studentNumber:st.number,excelColumn:st.col}));
+  const modelId='xlsx-'+Date.now();
+  const model={id:modelId,name:`${classValue} · Modèle du classeur`,level:classValue,competencies:layout.competencies.map(c=>({name:c.code,description:c.description,levels:normalizeCode(c.code).includes('0N8')?['A','D']:['A','B','C','D']}))};
+  if(state.template?.modelId)state.models=state.models.filter(m=>m.id!==state.template.modelId);
+  state.models.push(model);state.roster=roster;
+  state.template={name:file.name,sheetName:ws.name,base64:toBase64(buffer),studentCols:layout.studentCols,competencies:layout.competencies,modelId};
+  refreshModels();$('modelSelect').value=modelId;renderModelEditor();
+  persist();renderRoster();
+  $('workbookSummary').innerHTML=`<strong>${esc(file.name)}</strong><br>${esc(ws.name)} · ${roster.length} élèves · ${layout.competencies.length} compétences<br><span class="pill ok">Classeur reconnu</span>`;
+  alert(`Classeur importé : ${roster.length} élèves et ${layout.competencies.length} compétences détectés.`);
+ }catch(err){console.error(err);alert('Import impossible : '+(err.message||'structure Excel non reconnue'));$('workbookFile').value='';}
+};
+
 function parseCSV(text){let lines=text.replace(/^\uFEFF/,'').split(/\r?\n/).filter(x=>x.trim());let delim=(lines[0].includes(';')?';':',');let parse=l=>l.split(delim).map(x=>x.trim().replace(/^"|"$/g,''));let rows=lines.map(parse);let first=rows[0].map(x=>x.toLowerCase());let ni=first.findIndex(x=>x==='nom'||x==='name'),pi=first.findIndex(x=>x==='prénom'||x==='prenom'||x==='firstname');let start=(ni>=0||pi>=0)?1:0;if(ni<0)ni=0;if(pi<0)pi=1;return rows.slice(start).map((r,i)=>({id:'E'+String(i+1).padStart(3,'0'),nom:r[ni]||'',prenom:r[pi]||''})).filter(x=>x.nom||x.prenom);}
 $('rosterFile').onchange=async e=>{let f=e.target.files[0];if(!f)return;state.roster=parseCSV(await f.text());persist();renderRoster();};
 $('loadDemo').onclick=()=>{state.roster=[{id:'E001',nom:'Exemple',prenom:'Élève 1'},{id:'E002',nom:'Exemple',prenom:'Élève 2'},{id:'E003',nom:'Exemple',prenom:'Élève 3'}];persist();renderRoster();};
@@ -344,7 +424,31 @@ $('markAbsent').onclick=()=>{
  res[student.id]={student,values:activeModel().competencies.map(()=> 'NA'),model:activeModel().id,at:new Date().toISOString(),absent:true};
  setSessionResults(res);moveToNextStudent(currentIndex);
 };
-function renderResults(){let m=activeModel(),res=sessionResults();$('countStudents').textContent=state.roster.length;$('countDone').textContent=state.roster.filter(s=>!!res[s.id]).length;$('countTodo').textContent=Math.max(0,state.roster.length-state.roster.filter(s=>!!res[s.id]).length);let html='<tr><th>Élève</th>'+m.competencies.map(c=>`<th>${esc(c.name)}</th>`).join('')+'</tr>';state.roster.forEach(s=>{let r=res[s.id];html+='<tr><td>'+esc(s.nom+' '+s.prenom)+'</td>'+m.competencies.map((c,i)=>`<td>${r?esc(r.values[i]||'—'):'—'}</td>`).join('')+'</tr>';});$('resultsTable').innerHTML=html;}
+function renderResults(){let m=activeModel(),res=sessionResults();$('countStudents').textContent=state.roster.length;$('countDone').textContent=state.roster.filter(s=>!!res[s.id]).length;$('countTodo').textContent=Math.max(0,state.roster.length-state.roster.filter(s=>!!res[s.id]).length);let html='<tr><th>Identifiant / Élève</th>'+m.competencies.map(c=>`<th>${esc(c.name)}</th>`).join('')+'</tr>';state.roster.forEach(s=>{let r=res[s.id];html+='<tr><td>'+esc(s.id+' · '+s.nom+' '+s.prenom)+'</td>'+m.competencies.map((c,i)=>`<td>${r?esc(r.values[i]||'—'):'—'}</td>`).join('')+'</tr>';});$('resultsTable').innerHTML=html;}
+
+$('exportXlsx').onclick=async()=>{
+ if(!state.template){alert('Importe d’abord le classeur Excel original dans l’onglet Préparer.');return;}
+ if(!window.ExcelJS){alert('Le module Excel n’est pas disponible. Recharge la page avec une connexion Internet.');return;}
+ try{
+  const book=new ExcelJS.Workbook();await book.xlsx.load(fromBase64(state.template.base64));
+  const ws=book.getWorksheet(state.template.sheetName);if(!ws)throw new Error('La feuille du modèle est introuvable.');
+  const res=sessionResults(),model=state.models.find(m=>m.id===state.template.modelId)||activeModel();
+  let filled=0;
+  for(const st of state.template.studentCols){
+   const result=res[st.id];if(!result)continue;
+   for(let ci=0;ci<state.template.competencies.length;ci++){
+    const comp=state.template.competencies[ci];
+    if(ci>=model.competencies.length)continue;
+    const value=result.values[ci]||'';if(value){ws.getRow(comp.row).getCell(st.col).value=value;filled++;}
+   }
+  }
+  const out=await book.xlsx.writeBuffer(),blob=new Blob([out],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+  const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;
+  a.download=state.template.name.replace(/\.xlsx$/i,'')+'_rempli.xlsx';
+  document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1500);
+  alert(`Export terminé : ${filled} cellule(s) renseignée(s). Le modèle Excel a été conservé.`);
+ }catch(err){console.error(err);alert('Erreur lors de l’export Excel : '+(err.message||'erreur inconnue'));}
+};
 $('exportCsv').onclick=()=>{let m=activeModel(),res=sessionResults();let rows=[['ID','Nom','Prenom',...m.competencies.map(c=>c.name)]];state.roster.forEach(s=>{let r=res[s.id];rows.push([s.id,s.nom,s.prenom,...m.competencies.map((c,i)=>r?(r.values[i]||''): '')]);});let csv='\uFEFF'+rows.map(r=>r.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(';')).join('\r\n');download(csv,`${$('className').value}_${$('controlName').value}.csv`,'text/csv;charset=utf-8');};
 $('exportJson').onclick=()=>download(JSON.stringify(state,null,2),'scan-maitrise-sauvegarde.json','application/json');
 function download(content,name,type){let a=document.createElement('a'),u=URL.createObjectURL(new Blob([content],{type}));a.href=u;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(u),1000);}
@@ -353,5 +457,7 @@ $('modelSelect').onchange=renderModelEditor;
 $('addComp').onclick=()=>{let m=activeModel();m.competencies.push({name:'Nouvelle compétence',levels:['A','B','C','D']});renderModelEditor();};
 $('saveModel').onclick=()=>{let m=activeModel();m.name=$('modelName').value;persist();refreshModels();alert('Modèle enregistré.');};
 refreshModels();renderRoster();
+if(state.template){$('workbookSummary').innerHTML=`<strong>${esc(state.template.name)}</strong><br>${state.roster.length} élèves · ${state.template.competencies.length} compétences<br><span class="pill ok">Classeur mémorisé sur cet appareil</span>`;}
+
 if('serviceWorker'in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('./sw.js').catch(()=>{});
 </script></body></html>

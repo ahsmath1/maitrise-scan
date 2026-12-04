@@ -1,40 +1,48 @@
-SCAN MAÎTRISE — PROTOTYPE V0.4
+SCAN MAÎTRISE — PROTOTYPE V0.5
 
-Objectif principal
-Saisir les copies en série : après validation d'une copie, l'application sélectionne automatiquement le prochain élève non traité dans l'ordre de la liste. L'enseignant n'a plus besoin de rechercher ou sélectionner le nom de l'élève entre les copies.
+Objectif
+Importer directement le classeur Excel .xlsx fourni par l'enseignant, utiliser les identifiants et numéros d'élèves qu'il contient, saisir les niveaux via le scanner, puis exporter une copie du même classeur complétée.
 
-Nouveautés V0.4
-- Passage automatique au prochain élève sans résultat après validation.
-- Même passage automatique après avoir marqué un élève absent (NA).
-- Barre de progression : copies validées / effectif total et nombre restant.
-- Écran de fin lorsque tous les élèves sont traités.
-- Protection : impossible de photographier si aucune session/aucun élève actif n'est affiché.
-- Reprise : « Démarrer / reprendre » sélectionne le premier élève non traité.
-- Migration des données locales de V0.3 ou V0.1 si elles sont encore présentes dans le même navigateur et sur le même site.
-- Le moteur de détection V0.3 est conservé sans modification de ses seuils.
+Prise en charge du modèle Classeur1.xlsx
+- Feuille : Feuil1.
+- Ligne 10 : identifiants des élèves, colonnes D à AP.
+- Ligne 11 : numéros des élèves, colonnes D à AP.
+- Ligne 11 : en-têtes « الرمز » et « الكفايات » dans les colonnes B et C.
+- Lignes 12 à 15 : codes et descriptions des quatre compétences.
+- Les niveaux sont inscrits dans les cellules à l'intersection de la compétence et de l'élève, colonnes D à AP.
+- Le nom de la classe est lu en G4 lorsqu'il est présent.
+- Les styles, dimensions, cellules fusionnées et validations de données sont conservés autant que la bibliothèque ExcelJS le permet.
 
-Utilisation sur iPhone
-1. Déployer les fichiers du ZIP sur GitHub Pages (ou hébergement HTTPS).
-2. Ouvrir le site dans Safari et actualiser pour charger V0.4.
-3. Importer la liste CSV, choisir classe, contrôle et modèle, puis démarrer/reprendre.
-4. Vérifier le nom affiché sur la carte « Élève en cours ».
-5. Toucher « Prendre une photo avec l'iPhone », photographier la copie, puis lancer « Détecter automatiquement ».
-6. Vérifier/corriger tous les niveaux dans les listes, puis toucher « Valider et passer au suivant ».
-7. L'application affiche immédiatement l'élève suivant et remet le formulaire photo à zéro.
-8. Pour un absent, toucher « Marquer absent (NA) » : confirmation, saisie NA pour toutes les compétences, puis passage au suivant.
-9. Quand tous les élèves sont traités, l'application affiche « Session terminée ».
-10. Exporter le CSV compatible Excel ou la sauvegarde JSON.
+Utilisation
+1. Déployer le contenu du ZIP sur GitHub Pages ou un hébergement HTTPS.
+2. Ouvrir V0.5 dans Safari sur iPhone avec une connexion Internet la première fois (la bibliothèque ExcelJS est chargée et mise en cache).
+3. Dans « Préparer », importer le fichier .xlsx original.
+4. Vérifier le nombre d'élèves, les identifiants et le nombre de compétences reconnus.
+5. Choisir le nom du contrôle, puis démarrer/reprendre la session.
+6. Scanner chaque copie; le prochain élève est sélectionné automatiquement.
+7. Corriger les niveaux proposés avant validation.
+8. Pour un absent, utiliser « Marquer absent (NA) ».
+9. Dans « Résultats », exporter le classeur Excel rempli.
+10. Ouvrir le fichier exporté dans Excel et vérifier quelques cellules.
 
-Important sur iOS
-Pour des raisons de sécurité d'iOS, un site web ne peut pas ouvrir automatiquement la caméra après chaque validation sans nouveau geste de l'utilisateur. Le nom du prochain élève est bien sélectionné automatiquement, mais il faut toucher le champ photo à chaque copie pour ouvrir la caméra. Le moteur et les données restent locaux.
+Association des copies
+- Les identifiants de la ligne 10 sont utilisés comme identifiants stables des élèves.
+- L'application affiche « Élève [numéro] » et l'identifiant correspondant. Le classeur fourni ne contient pas de noms/prénoms visibles dans les cellules lues; l'application ne les invente pas.
+- La correspondance exportée se fait par identifiant, et non uniquement par position dans la liste.
 
-Export
-- CSV UTF-8 avec séparateur point-virgule, compatible avec Excel.
-- Sauvegarde JSON complète.
-- Le fichier .xlsx natif n'est pas encore intégré dans cette version.
+Compétences et niveaux
+- Les compétences sont lues à partir des codes présents dans la colonne B.
+- Le modèle importé reprend ces codes et descriptions.
+- Les niveaux proposés sont initialisés à A/D pour le code O.N.8 et A/B/C/D pour les autres compétences. Ils restent modifiables dans l'onglet Modèles.
+- Pour un prochain contrôle avec un autre tableau de compétences, importer le classeur correspondant.
 
-Précautions
-- Vérifier le nom affiché avant chaque photo.
-- Vérifier chaque niveau détecté avant validation.
-- Le moteur de détection rouge/rose de la V0.3 est conservé. Une croix manquée ou une détection ambiguë doit être corrigée manuellement.
-- Tester sur quelques copies avant traitement complet de la classe.
+Données et limites
+- Le classeur original est conservé dans le stockage local du navigateur (base64) afin de pouvoir générer une copie complétée après fermeture/réouverture.
+- Le classeur d'origine n'est jamais écrasé : l'application télécharge un nouveau fichier suffixé « _rempli ».
+- L'export utilise ExcelJS. Les cellules, styles, fusions et validations simples sont préservés; certains éléments Excel avancés non pris en charge par ExcelJS peuvent être modifiés. Toujours contrôler le fichier exporté avant usage officiel.
+- ExcelJS est chargé depuis jsDelivr; la première ouverture nécessite une connexion Internet. Le service worker tente ensuite de mettre le script en cache pour les ouvertures hors ligne.
+- Le moteur de détection V0.3/V0.4 n'a pas été modifié.
+- Les données restent dans le navigateur/appareil; exporter régulièrement le classeur et la sauvegarde JSON.
+
+Structure attendue
+Une ligne d'en-tête avec « الرمز » et « الكفايات », une ligne d'identifiants juste au-dessus, et les compétences immédiatement en dessous.
