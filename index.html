@@ -34,7 +34,7 @@ footer{font-size:11px;color:#667085;text-align:center;padding:20px}
 @media(min-width:700px){main{padding:22px}.panel{padding:20px}}
 </style></head>
 <body>
-<header><h1>Scan Maîtrise</h1><p>V0.6 · saisie directe des niveaux</p></header>
+<header><h1>Scan Maîtrise</h1><p>V0.6.1 · saisie directe des niveaux</p></header>
 <main>
 <div class="tabs">
 <button class="active" data-tab="setup">1. Préparer</button><button data-tab="scan">2. Évaluer</button><button data-tab="results">3. Résultats</button><button data-tab="config">4. Modèles</button>
@@ -86,7 +86,7 @@ footer{font-size:11px;color:#667085;text-align:center;padding:20px}
 <div class="toolbar"><button id="addModel" class="secondary">+ Nouveau modèle / contrôle</button><button id="addComp" class="secondary">+ Ajouter une compétence</button><button id="saveModel">Enregistrer le modèle</button></div>
 <p class="muted">Aucune calibration n’est nécessaire pour analyser une copie. Les compétences et leurs niveaux sont configurables librement. Le moteur recherche automatiquement les croix rouges/roses sur la photographie.</p>
 </section>
-<footer>Prototype v0.6 · Les données restent dans le stockage local du navigateur.</footer>
+<footer>Prototype v0.6.1 · Les données restent dans le stockage local du navigateur.</footer>
 </main>
 <script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
 <script>
@@ -115,7 +115,7 @@ if(state.templates[loadedClass])state.template=state.templates[loadedClass];
 function persist(){try{localStorage.setItem(KEY,JSON.stringify(state));return true;}catch(e){console.error(e);alert('La sauvegarde locale a échoué. Exportez une sauvegarde JSON et libérez de l’espace sur cet appareil.');return false;}}
 function key(){return `${$('className').value}__${$('controlName').value}`;}
 function activeModel(){return state.models.find(m=>m.id===$('modelSelect').value)||state.models[0];}
-function sessionResults(){return state.results[key()]||{};}
+function sessionResults(){const k=key();if(!state.results[k])state.results[k]={};return state.results[k];}
 function setSessionResults(v){state.results[key()]=v;persist();}
 function switchTab(id){document.querySelectorAll('.panel').forEach(p=>p.classList.toggle('active',p.id===id));document.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('active',b.dataset.tab===id));if(id==='results')renderResults();if(id==='scan')renderStudent();}
 document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>switchTab(b.dataset.tab));
