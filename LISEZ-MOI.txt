@@ -27,3 +27,6 @@ Au premier lancement de la V0.6, l’application cherche les clés locales v0.5,
 
 Modèle Excel reconnu
 La structure attendue est celle décrite dans le guide V0.5 fourni avec le prototype : identifiants en ligne au-dessus des en-têtes B/C « الرمز » et « الكفايات », élèves à partir de D, compétences en dessous, nom de classe éventuellement en G4.
+
+Notes sur 20 (v0.6.2)
+Dans les modes Individuelle et Collective, saisir une note de 0 à 20 pour chaque élève. La note est sauvegardée immédiatement et synchronisée entre les vues. Le bouton × efface uniquement la note. Depuis Résultats, utiliser « Exporter notes /20 séparément (CSV) » pour télécharger un fichier séparé des niveaux de compétences.
